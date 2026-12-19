@@ -55,7 +55,7 @@ struct Engine<'a, 'possible_types, A: Algebra> {
     algebra: &'a A,
     variables: VariableEnvironment<'a>,
     possible_types: &'possible_types PossibleTypesMap,
-    child_scopes: ScopeCache<(), A::Summary>,
+    child_scopes: ScopeCache<A::Summary>,
 }
 
 struct TypeBranchSummary<S> {
@@ -213,7 +213,6 @@ impl<A: Algebra> Engine<'_, '_, A> {
                     &child_parent_type,
                     &child_inherited_boolean_condition,
                     group.child_selection_sets(),
-                    (),
                     || {
                         self.summarize_scope(
                             child_parent_type.clone(),

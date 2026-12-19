@@ -16,7 +16,7 @@ use super::variables::VariableEnvironment;
 use super::Algebra;
 use apollo_compiler::collections::{HashSet, IndexSet};
 use apollo_compiler::executable::{ExecutableDocument, Operation};
-use apollo_compiler::{Name, Schema};
+use apollo_compiler::Schema;
 use cursor::BooleanEnvironment;
 use decision::BooleanDecision;
 
@@ -46,9 +46,10 @@ struct Engine<'a, 'possible_types, A: Algebra> {
     algebra: &'a A,
     variables: VariableEnvironment<'a>,
     possible_types: &'possible_types PossibleTypesMap,
-    complete_child_scopes: ScopeCache<(), A::Summary>,
-    /// A symbolic scope also depends on the Boolean values its case has assigned.
-    symbolic_child_scopes: ScopeCache<Vec<(Name, bool)>, BooleanDecision<A::Summary>>,
+    complete_child_scopes: ScopeCache<A::Summary>,
+    /// The inherited Boolean condition of a symbolic scope holds every value its case
+    /// has assigned, so the key needs no other record of the case.
+    symbolic_child_scopes: ScopeCache<BooleanDecision<A::Summary>>,
 }
 
 impl<A: Algebra> Engine<'_, '_, A> {

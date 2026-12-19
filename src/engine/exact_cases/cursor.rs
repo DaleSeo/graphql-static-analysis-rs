@@ -65,18 +65,6 @@ impl BooleanEnvironment {
         }
     }
 
-    /// The values assigned in this case, newest first.
-    fn assignments(&self) -> Vec<(Name, bool)> {
-        let Self::Symbolic(case_values) = self else {
-            return Vec::new();
-        };
-        std::iter::successors(case_values.as_deref(), |current| {
-            current.previous.as_deref()
-        })
-        .map(|current| (current.variable_name.clone(), current.value))
-        .collect()
-    }
-
     fn assign(&self, variable_name: &Name, value: bool) -> Self {
         match self {
             Self::Symbolic(case_values) => Self::Symbolic(Some(Rc::new(BooleanAssignment {
@@ -335,14 +323,16 @@ impl<A: Algebra> Engine<'_, '_, A> {
                             environment.assign(&literal.variable_name, false);
                         let when_false_cursor =
                             cursor.resolve_boolean_branch(branch, rest.clone(), literal, false);
-                        let when_false = self.summarize_decision(
-                            &when_false_cursor,
-                            possible_types,
-                            inherited_boolean_condition,
-                            &when_false_condition,
-                            variable_order,
-                            &when_false_environment,
-                        );
+                        let when_false = self.symbolic_child_scopes.forgetting_new_scopes(|| {
+                            self.summarize_decision(
+                                &when_false_cursor,
+                                possible_types,
+                                inherited_boolean_condition,
+                                &when_false_condition,
+                                variable_order,
+                                &when_false_environment,
+                            )
+                        });
 
                         let when_true_condition =
                             extend_case_condition(&case_condition, &literal.variable_name, true);
@@ -350,14 +340,16 @@ impl<A: Algebra> Engine<'_, '_, A> {
                             environment.assign(&literal.variable_name, true);
                         let when_true_cursor =
                             cursor.resolve_boolean_branch(branch, rest, literal, true);
-                        let when_true = self.summarize_decision(
-                            &when_true_cursor,
-                            possible_types,
-                            inherited_boolean_condition,
-                            &when_true_condition,
-                            variable_order,
-                            &when_true_environment,
-                        );
+                        let when_true = self.symbolic_child_scopes.forgetting_new_scopes(|| {
+                            self.summarize_decision(
+                                &when_true_cursor,
+                                possible_types,
+                                inherited_boolean_condition,
+                                &when_true_condition,
+                                variable_order,
+                                &when_true_environment,
+                            )
+                        });
 
                         return BooleanDecision::Split {
                             variable_name: literal.variable_name.clone(),
@@ -422,7 +414,6 @@ impl<A: Algebra> Engine<'_, '_, A> {
                 &child_parent_type,
                 &child_inherited_boolean_condition,
                 group.child_selection_sets(),
-                environment.assignments(),
                 || {
                     self.summarize_scope(
                         child_parent_type.clone(),

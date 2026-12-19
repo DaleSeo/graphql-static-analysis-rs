@@ -905,6 +905,32 @@ fn a_fragment_spread_under_many_aliases_is_reused() {
 }
 
 #[test]
+fn each_boolean_case_reuses_a_fragment_spread() {
+    const COUNT: usize = 16;
+    let aliases: String = (0..COUNT)
+        .map(|index| format!(" a{index}: book {{ ...F }}"))
+        .collect();
+    let fields: String = (0..COUNT)
+        .map(|index| format!(" f{index}: value"))
+        .collect();
+    let query = format!(
+        "query($shown: Boolean!) {{ shown: value @include(if: $shown) {aliases} }}
+         fragment F on Book {{ {fields} }}"
+    );
+
+    let calls = field_calls(
+        "type Query { book: Book value: Int } type Book { value: Int }",
+        &query,
+        AnalysisMode::ExactCase,
+        false,
+    );
+
+    // Each of the two cases summarizes the fragment's fields twice and calls once for
+    // each alias. The case that includes `shown` adds one call.
+    assert_eq!(calls, 2 * 3 * COUNT + 1);
+}
+
+#[test]
 fn supplied_exact_cases_reuse_a_child_scope_across_type_regions() {
     const DEPTH: usize = 16;
     fn nested(depth: usize) -> String {

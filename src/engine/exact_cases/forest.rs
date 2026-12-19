@@ -379,7 +379,6 @@ impl<A: Algebra> Engine<'_, '_, A> {
                 &child_parent_type,
                 &child_inherited_boolean_condition,
                 group.child_selection_sets(),
-                (),
                 || {
                     self.summarize_complete_scope(
                         child_parent_type.clone(),
