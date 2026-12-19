@@ -65,6 +65,18 @@ impl BooleanEnvironment {
         }
     }
 
+    /// The values assigned in this case, newest first.
+    fn assignments(&self) -> Vec<(Name, bool)> {
+        let Self::Symbolic(case_values) = self else {
+            return Vec::new();
+        };
+        std::iter::successors(case_values.as_deref(), |current| {
+            current.previous.as_deref()
+        })
+        .map(|current| (current.variable_name.clone(), current.value))
+        .collect()
+    }
+
     fn assign(&self, variable_name: &Name, value: bool) -> Self {
         match self {
             Self::Symbolic(case_values) => Self::Symbolic(Some(Rc::new(BooleanAssignment {
@@ -406,12 +418,20 @@ impl<A: Algebra> Engine<'_, '_, A> {
         let child_parent_types = group.child_parent_types(self.schema);
         let child_inherited_boolean_condition = group.child_inherited_boolean_condition();
         let decisions = child_parent_types.into_iter().map(|child_parent_type| {
-            self.summarize_scope(
-                child_parent_type,
+            self.symbolic_child_scopes.get_or_insert_with(
+                &child_parent_type,
                 &child_inherited_boolean_condition,
                 group.child_selection_sets(),
-                variable_order,
-                environment,
+                environment.assignments(),
+                || {
+                    self.summarize_scope(
+                        child_parent_type.clone(),
+                        &child_inherited_boolean_condition,
+                        group.child_selection_sets(),
+                        variable_order,
+                        environment,
+                    )
+                },
             )
         });
         self.join_decisions(decisions)

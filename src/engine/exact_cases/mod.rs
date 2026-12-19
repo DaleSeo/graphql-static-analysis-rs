@@ -11,12 +11,14 @@ mod decision;
 mod forest;
 
 use super::possible_types::PossibleTypesMap;
+use super::scope_cache::ScopeCache;
 use super::variables::VariableEnvironment;
 use super::Algebra;
 use apollo_compiler::collections::{HashSet, IndexSet};
 use apollo_compiler::executable::{ExecutableDocument, Operation};
-use apollo_compiler::Schema;
+use apollo_compiler::{Name, Schema};
 use cursor::BooleanEnvironment;
+use decision::BooleanDecision;
 
 pub(super) fn summarize<A: Algebra>(
     schema: &Schema,
@@ -32,16 +34,21 @@ pub(super) fn summarize<A: Algebra>(
         algebra,
         variables,
         possible_types,
+        complete_child_scopes: ScopeCache::default(),
+        symbolic_child_scopes: ScopeCache::default(),
     }
     .summarize_operation(operation)
 }
 
-struct Engine<'a, 'possible_types, A> {
+struct Engine<'a, 'possible_types, A: Algebra> {
     schema: &'a Schema,
     document: &'a ExecutableDocument,
     algebra: &'a A,
     variables: VariableEnvironment<'a>,
     possible_types: &'possible_types PossibleTypesMap,
+    complete_child_scopes: ScopeCache<(), A::Summary>,
+    /// A symbolic scope also depends on the Boolean values its case has assigned.
+    symbolic_child_scopes: ScopeCache<Vec<(Name, bool)>, BooleanDecision<A::Summary>>,
 }
 
 impl<A: Algebra> Engine<'_, '_, A> {
